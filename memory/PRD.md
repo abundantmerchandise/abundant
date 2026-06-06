@@ -44,12 +44,26 @@ FlashSale (countdown + scroll), TopBrands carousel, Testimonials, Newsletter ban
 - **Bug fix**: `MyOrders.jsx` track links now use `?o=<order_number>&e=<email>` to match `Track.jsx` expectations (was previously `?order=`). Uses `useAuth()` to source the email.
 - Tests: `/app/backend/tests/test_profile_password.py` (14 pytest cases) added by testing agent.
 
+## Iteration 7 — Search Enhancements (P5) + Quick View Modal (P6) (2026-02-06)
+- **P5 Search Enhancements** (`/app/frontend/src/pages/Shop.jsx`):
+  - Results count: `"X results for 'query'"` (data-testid=`shop-results-count`)
+  - Search-term highlighting in product titles + brand using `<mark>` (`Highlight.jsx`)
+  - X clear button inside input (`shop-search-clear`) + "Clear search" link beside count
+  - No-results empty state (`shop-empty`) with "Clear search" + "Browse all products" CTAs
+- **P6 Quick View Modal** (`QuickViewModal.jsx`):
+  - Hover-revealed "Quick view" button on product cards (`product-card-quick-view`)
+  - shadcn Dialog (max-w-4xl, 2-col grid on desktop): image carousel w/ thumbs, title, brand, rating, price, description, variant selectors, qty stepper, Add to cart, "View full details" link
+  - Fetches `/api/products/{id}` on demand
+  - Add to cart closes modal + opens cart drawer
+- **Tests**: `/app/backend/tests/test_search_quickview.py` (9 pytest cases, 100% pass). Frontend 100% on all flows.
+
 ## Credentials (`/app/memory/test_credentials.md`)
 - Admin: `admin@abundant.com` / `Admin@12345`
 - Customer: `user@demo.com` / `User@123`
 - Stripe test card: `4242 4242 4242 4242`, any future date, any CVC.
 
 ## Open Backlog / Polish
+- **Email receipts (Resend)** — waiting on user API key, do not start until requested
 - Per-page `<title>` tags (react-helmet or document.title side-effect)
 - Real PayPal / Apple Pay / Google Pay
 - Order persistence webhook (webhook tested; real Stripe webhook URL needs registration in dashboard for production)
@@ -57,4 +71,5 @@ FlashSale (countdown + scroll), TopBrands carousel, Testimonials, Newsletter ban
 - Admin UI for subscribers + contact messages (currently store-only)
 - Per-product variant SKUs (currently single SKU per product)
 - Address book + saved payment methods
-- Email receipts (Resend / SendGrid integration)
+- Quick View: require all variant groups selected before Add to cart (parity with PDP)
+- Quick View: touch-device fallback (button currently only visible on hover)

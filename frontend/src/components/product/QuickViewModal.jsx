@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, Truck, Package2, ShoppingCart, Plus, Minus, ArrowRight, Loader2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { api, formatPrice } from '@/lib/api';
 import { useCart } from '@/context/CartContext';
 import { QUICK_VIEW } from '@/constants/testIds';
@@ -48,6 +48,7 @@ export const QuickViewModal = ({ productId, open, onOpenChange }) => {
         className="max-w-4xl w-[95vw] p-0 overflow-hidden max-h-[90vh] overflow-y-auto"
       >
         <DialogTitle className="sr-only">{product?.title || 'Quick view'}</DialogTitle>
+        <DialogDescription className="sr-only">Product quick view with images, price, and add to cart.</DialogDescription>
         {loading && (
           <div data-testid={QUICK_VIEW.loading} className="p-16 flex items-center justify-center">
             <Loader2 className="w-8 h-8 text-brand animate-spin" />
