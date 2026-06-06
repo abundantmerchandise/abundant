@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, Truck, Package2, ShoppingCart, Plus, Minus, ArrowRight, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { api, formatPrice } from '@/lib/api';
 import { useCart } from '@/context/CartContext';
@@ -14,16 +15,34 @@ export const QuickViewModal = ({ productId, open, onOpenChange }) => {
   const [selectedVariants, setSelectedVariants] = useState({});
   const { addItem, openDrawer } = useCart();
 
-  useEffect(() => {
-    if (!open || !productId) return;
-    let cancelled = false;
-    setLoading(true);
+  // Reset state when modal opens via a render-time check (avoids set-state-in-effect)
+  const [lastKey, setLastKey] = useState('');
+  const currentKey = open && productId ? `${productId}` : '';
+  if (currentKey && currentKey !== lastKey) {
+    setLastKey(currentKey);
     setProduct(null);
     setImgIdx(0);
     setQty(1);
     setSelectedVariants({});
+    setLoading(true);
+  }
+  if (!open && lastKey) {
+    setLastKey('');
+  }
+
+  useEffect(() => {
+    if (!open || !productId) return;
+    let cancelled = false;
     api.get(`/products/${productId}`)
-      .then((r) => { if (!cancelled) setProduct(r.data); })
+      .then((r) => {
+        if (cancelled) return;
+        setProduct(r.data);
+        const initial = {};
+        (r.data?.variants || []).forEach((v) => {
+          if (v.options?.length) initial[v.name] = v.options[0];
+        });
+        setSelectedVariants(initial);
+      })
       .catch(() => { if (!cancelled) setProduct(null); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -34,8 +53,17 @@ export const QuickViewModal = ({ productId, open, onOpenChange }) => {
   const discountPct = onSale ? Math.round(((product.price - product.sale_price) / product.price) * 100) : 0;
   const images = useMemo(() => (product?.images?.length ? product.images : ['https://placehold.co/600x600?text=No+Image']), [product]);
 
+  const missingVariant = useMemo(() => {
+    if (!product?.variants?.length) return null;
+    return product.variants.find((v) => v.options?.length && !selectedVariants[v.name])?.name || null;
+  }, [product, selectedVariants]);
+
   const handleAdd = () => {
     if (!product) return;
+    if (missingVariant) {
+      toast.error(`Please select a ${missingVariant.toLowerCase()}`);
+      return;
+    }
     addItem(product, qty, Object.keys(selectedVariants).length ? selectedVariants : null);
     onOpenChange(false);
     setTimeout(() => openDrawer && openDrawer(), 100);

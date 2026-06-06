@@ -59,7 +59,7 @@ export const ProductCard = ({ product, highlight = '', onQuickView }) => {
             onClick={handleQuickView}
             data-testid={PRODUCT_CARD.quickView}
             aria-label="Quick view"
-            className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold bg-white text-ink-900 rounded-full shadow-sm hover:bg-brand hover:text-white opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all"
+            className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold bg-white text-ink-900 rounded-full shadow-sm hover:bg-brand hover:text-white opacity-100 translate-y-0 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0 [@media(hover:none)]:opacity-100 [@media(hover:none)]:translate-y-0 transition-all"
           >
             <Eye className="w-3.5 h-3.5" strokeWidth={1.75} /> Quick view
           </button>
