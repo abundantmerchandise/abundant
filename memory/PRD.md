@@ -35,7 +35,14 @@ FlashSale (countdown + scroll), TopBrands carousel, Testimonials, Newsletter ban
 
 ## Testing
 - iteration_5.json — **frontend 100% on tested critical paths**; backend skipped per request (40/40 from iter_4).
+- iteration_1.json (2026-02 fork) — **backend 14/14 + frontend Profile/MyOrders flows 100%** for Profile + Track link fix.
 - All 13 scenarios verified end-to-end including Stripe redirect to checkout.stripe.com, review upsert idempotency, advanced filter URL writes, and confirmation page graceful error handling.
+
+## Iteration 6 — Account Profile + MyOrders link fix (2026-02-06)
+- **Backend**: `PATCH /api/auth/profile` (update display name) and `POST /api/auth/change-password` (verify current, enforce ≥8 chars, reject same-as-current). Models `ProfileUpdate` and `PasswordChange` added to `models.py`.
+- **Frontend**: New `/app/frontend/src/pages/Profile.jsx` mounted at `/account/profile` — name form + password form with toasts and full data-testid coverage.
+- **Bug fix**: `MyOrders.jsx` track links now use `?o=<order_number>&e=<email>` to match `Track.jsx` expectations (was previously `?order=`). Uses `useAuth()` to source the email.
+- Tests: `/app/backend/tests/test_profile_password.py` (14 pytest cases) added by testing agent.
 
 ## Credentials (`/app/memory/test_credentials.md`)
 - Admin: `admin@abundant.com` / `Admin@12345`
