@@ -35,6 +35,15 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 # ----------------------------- Product -----------------------------
 class ProductVariant(BaseModel):
     name: str  # e.g., "Color", "Size"

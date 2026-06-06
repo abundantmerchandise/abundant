@@ -35,10 +35,12 @@ from auth_utils import (  # noqa: E402
 )
 from models import (  # noqa: E402
     Category,
-    Product,
+    PasswordChange,
     ProductCreate,
     ProductListResponse,
     ProductUpdate,
+    Product,
+    ProfileUpdate,
     UserCreate,
     UserLogin,
     UserPublic,
@@ -134,6 +136,32 @@ async def refresh_token_endpoint(response: Response, request_refresh: Optional[s
     # Reads refresh cookie via Request; handled by extracting from cookies header
     from fastapi import Request as _Req  # noqa
     raise HTTPException(status_code=501, detail="Refresh endpoint not used in this build")
+
+
+@api.patch("/auth/profile", response_model=UserPublic)
+async def update_profile(payload: ProfileUpdate, current: dict = Depends(get_current_user_payload)):
+    user = await db.users.find_one({"id": current["sub"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    new_name = payload.name.strip()
+    if not new_name:
+        raise HTTPException(status_code=400, detail="Name cannot be empty")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"name": new_name}})
+    user["name"] = new_name
+    return UserPublic(**strip_mongo(user))
+
+
+@api.post("/auth/change-password")
+async def change_password(payload: PasswordChange, current: dict = Depends(get_current_user_payload)):
+    user = await db.users.find_one({"id": current["sub"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if not verify_password(payload.current_password, user.get("password_hash", "")):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from current password")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(payload.new_password)}})
+    return {"ok": True}
 
 
 # ----------------------------- Categories -----------------------------

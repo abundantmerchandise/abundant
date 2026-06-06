@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, ChevronRight, ArrowLeft } from 'lucide-react';
 import { api, formatPrice } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 const STATUS_STYLES = {
   pending: 'bg-amber-100 text-amber-700',
@@ -11,8 +12,9 @@ const STATUS_STYLES = {
   cancelled: 'bg-red-100 text-red-700',
 };
 
-const OrderCard = ({ o }) => {
+const OrderCard = ({ o, email }) => {
   const placed = new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const trackTo = `/track?o=${encodeURIComponent(o.order_number)}${email ? `&e=${encodeURIComponent(email)}` : ''}`;
   return (
     <div data-testid="order-card" className="bg-white border border-ink-200 rounded-xl p-5 hover:border-brand/30 hover:shadow-md transition-all">
       <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
@@ -39,7 +41,7 @@ const OrderCard = ({ o }) => {
           <p className="text-xs text-ink-500">Total</p>
           <p className="font-heading text-lg font-bold text-ink-900">{formatPrice(o.total)}</p>
         </div>
-        <Link to={`/track?order=${o.order_number}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-600">
+        <Link to={trackTo} data-testid={`order-card-track-${o.order_number}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-600">
           Track <ChevronRight className="w-4 h-4" strokeWidth={2} />
         </Link>
       </div>
@@ -48,6 +50,7 @@ const OrderCard = ({ o }) => {
 };
 
 const MyOrders = () => {
+  const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -87,7 +90,7 @@ const MyOrders = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {orders.map((o) => <OrderCard key={o.id} o={o} />)}
+          {orders.map((o) => <OrderCard key={o.id} o={o} email={user?.email} />)}
         </div>
       )}
     </div>

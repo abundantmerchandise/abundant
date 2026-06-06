@@ -49,6 +49,29 @@ class OrderLineItem(BaseModel):
     fulfillment_type: str = "warehouse"
 
 
+class OrderStatusEvent(BaseModel):
+    """Single entry in an order's status_history audit trail."""
+    status: str  # pending | paid | shipped | out_for_delivery | delivered | cancelled
+    note: str = ""
+    at: str = Field(default_factory=_now_iso)
+
+
+# Allowed order lifecycle states
+ALLOWED_ORDER_STATUSES = (
+    "pending", "paid", "shipped", "out_for_delivery", "delivered", "cancelled",
+)
+
+# Maps order status → tracking timeline step (1..5). cancelled returns 0.
+STATUS_TO_STEP = {
+    "pending": 1,
+    "paid": 2,
+    "shipped": 3,
+    "out_for_delivery": 4,
+    "delivered": 5,
+    "cancelled": 0,
+}
+
+
 class Order(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=_new_id)
@@ -62,11 +85,52 @@ class Order(BaseModel):
     total: float
     shipping_method: str
     shipping_address: CheckoutAddress
-    status: str = "pending"  # pending | paid | shipped | delivered | cancelled
+    status: str = "pending"  # see ALLOWED_ORDER_STATUSES
     payment_status: str = "initiated"  # initiated | paid | failed | expired
     stripe_session_id: Optional[str] = None
+    # Tracking
+    tracking_carrier: Optional[str] = None
+    tracking_code: Optional[str] = None
+    eta: Optional[str] = None  # ISO date string
+    shipped_at: Optional[str] = None
+    delivered_at: Optional[str] = None
+    status_history: List[OrderStatusEvent] = []
     created_at: str = Field(default_factory=_now_iso)
     updated_at: str = Field(default_factory=_now_iso)
+
+
+class OrderStatusUpdate(BaseModel):
+    """Admin payload to advance an order through its lifecycle."""
+    status: str
+    note: Optional[str] = ""
+    tracking_carrier: Optional[str] = None
+    tracking_code: Optional[str] = None
+    eta: Optional[str] = None  # ISO date
+
+
+class TrackingTimelineStep(BaseModel):
+    step: int
+    label: str
+    sub: str
+    reached: bool
+    at: Optional[str] = None  # ISO timestamp when reached, if available
+
+
+class TrackingResponse(BaseModel):
+    order_number: str
+    email: EmailStr
+    placed_at: str
+    status: str
+    current_step: int
+    eta: Optional[str] = None
+    tracking_carrier: Optional[str] = None
+    tracking_code: Optional[str] = None
+    shipping_method: str
+    total: float
+    items: List[OrderLineItem]
+    timeline: List[TrackingTimelineStep]
+    history: List[OrderStatusEvent]
+    latest_note: str = ""
 
 
 class CheckoutResponse(BaseModel):

@@ -5,6 +5,7 @@ import { Package, MapPin, CreditCard, User } from 'lucide-react';
 import MyOrders from '@/pages/MyOrders';
 import Addresses from '@/pages/Addresses';
 import PaymentMethods from '@/pages/PaymentMethods';
+import Profile from '@/pages/Profile';
 
 const Tile = ({ icon: Icon, title, desc, to }) => (
   <Link to={to} className="p-6 border border-ink-200 rounded-xl hover:border-brand hover:shadow-md transition-all bg-white">
@@ -33,21 +34,13 @@ const AccountHome = () => {
   );
 };
 
-const Stub = ({ title }) => (
-  <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-    <h1 className="font-heading text-2xl font-bold text-ink-900">{title}</h1>
-    <p className="mt-2 text-ink-500">This area is coming soon.</p>
-    <Link to="/account" className="mt-6 inline-flex text-brand font-semibold">← Back to account</Link>
-  </div>
-);
-
 const Account = () => (
   <Routes>
     <Route index element={<AccountHome />} />
     <Route path="orders" element={<MyOrders />} />
     <Route path="addresses" element={<Addresses />} />
     <Route path="payment" element={<PaymentMethods />} />
-    <Route path="profile" element={<Stub title="Profile" />} />
+    <Route path="profile" element={<Profile />} />
   </Routes>
 );
 

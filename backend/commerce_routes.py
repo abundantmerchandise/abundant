@@ -20,6 +20,8 @@ from commerce_models import (
     ContactMessageCreate, ContactMessage,
     PaymentTransaction,
     Address, AddressCreate,
+    OrderStatusEvent, OrderStatusUpdate, TrackingResponse, TrackingTimelineStep,
+    ALLOWED_ORDER_STATUSES, STATUS_TO_STEP,
 )
 from email_service import send_order_receipt, send_contact_acknowledgement
 
@@ -98,7 +100,7 @@ async def create_checkout_session(payload: CheckoutRequest, request: Request):
     user_payload = await _optional_user(request)
     user_id = user_payload.get("sub") if user_payload else None
 
-    # 3. Create the order doc (status pending)
+    # 3. Create the order doc (status pending) with initial status_history entry
     order = Order(
         order_number=_gen_order_number(),
         user_id=user_id,
@@ -110,6 +112,7 @@ async def create_checkout_session(payload: CheckoutRequest, request: Request):
         total=total,
         shipping_method=payload.shipping_method,
         shipping_address=payload.shipping_address,
+        status_history=[OrderStatusEvent(status="pending", note="Order placed — awaiting payment")],
     )
     await db.orders.insert_one(order.model_dump())
 
@@ -194,13 +197,25 @@ async def get_checkout_status(session_id: str, request: Request):
     await db.payment_transactions.update_one({"session_id": session_id}, {"$set": update})
 
     order_update = {"updated_at": _now_iso()}
+    push_event = None
     if new_payment_status == "paid":
         order_update["status"] = "paid"
         order_update["payment_status"] = "paid"
+        push_event = OrderStatusEvent(status="paid", note="Payment received — preparing your order").model_dump()
     elif new_status == "expired":
         order_update["status"] = "cancelled"
         order_update["payment_status"] = "expired"
-    await db.orders.update_one({"id": txn["order_id"]}, {"$set": order_update})
+        push_event = OrderStatusEvent(status="cancelled", note="Checkout session expired").model_dump()
+    mongo_update = {"$set": order_update}
+    if push_event:
+        # Only append if we haven't already recorded this transition (idempotent)
+        existing = await db.orders.find_one(
+            {"id": txn["order_id"], "status_history.status": push_event["status"]},
+            {"_id": 1},
+        )
+        if not existing:
+            mongo_update["$push"] = {"status_history": push_event}
+    await db.orders.update_one({"id": txn["order_id"]}, mongo_update)
 
     order = await db.orders.find_one({"id": txn["order_id"]}, {"_id": 0})
 
@@ -252,10 +267,16 @@ async def stripe_webhook(request: Request):
             {"session_id": session_id},
             {"$set": {"payment_status": "paid", "updated_at": _now_iso()}},
         )
-        await db.orders.update_one(
-            {"id": txn["order_id"]},
-            {"$set": {"status": "paid", "payment_status": "paid", "updated_at": _now_iso()}},
+        existing_evt = await db.orders.find_one(
+            {"id": txn["order_id"], "status_history.status": "paid"},
+            {"_id": 1},
         )
+        update_doc = {"$set": {"status": "paid", "payment_status": "paid", "updated_at": _now_iso()}}
+        if not existing_evt:
+            update_doc["$push"] = {"status_history": OrderStatusEvent(
+                status="paid", note="Payment received — preparing your order"
+            ).model_dump()}
+        await db.orders.update_one({"id": txn["order_id"]}, update_doc)
     return {"ok": True}
 
 
@@ -265,6 +286,73 @@ async def my_orders(request: Request, user: dict = Depends(get_current_user_payl
     db = get_db(request)
     cursor = db.orders.find({"user_id": user["sub"]}, {"_id": 0}).sort([("created_at", -1)]).limit(100)
     return [Order(**doc) async for doc in cursor]
+
+
+# ============================ TRACKING (public) ============================
+TIMELINE_BLUEPRINT = [
+    {"step": 1, "label": "Order Placed", "sub": "We got your order", "status": "pending"},
+    {"step": 2, "label": "Processing", "sub": "Picking & packing", "status": "paid"},
+    {"step": 3, "label": "Shipped", "sub": "On the way", "status": "shipped"},
+    {"step": 4, "label": "Out for Delivery", "sub": "Arriving today", "status": "out_for_delivery"},
+    {"step": 5, "label": "Delivered", "sub": "Enjoy your order!", "status": "delivered"},
+]
+
+
+def _build_timeline(order: dict) -> List[TrackingTimelineStep]:
+    current_step = STATUS_TO_STEP.get(order.get("status", "pending"), 1)
+    if order.get("status") == "cancelled":
+        current_step = 0
+    history = order.get("status_history") or []
+    # Map status → first ISO time we saw that status
+    status_at = {}
+    for ev in history:
+        if ev["status"] not in status_at:
+            status_at[ev["status"]] = ev.get("at")
+    steps: List[TrackingTimelineStep] = []
+    for s in TIMELINE_BLUEPRINT:
+        steps.append(TrackingTimelineStep(
+            step=s["step"],
+            label=s["label"],
+            sub=s["sub"],
+            reached=s["step"] <= current_step,
+            at=status_at.get(s["status"]),
+        ))
+    return steps
+
+
+@router.get("/orders/track", response_model=TrackingResponse)
+async def track_order(request: Request, order_number: str = Query(..., min_length=3, max_length=32), email: str = Query(..., min_length=3, max_length=200)):
+    """Public order tracking — match order_number (case-insensitive) + email."""
+    db = get_db(request)
+    on = order_number.strip().upper()
+    em = email.strip().lower()
+    order = await db.orders.find_one(
+        {"order_number": on, "email": {"$regex": f"^{em}$", "$options": "i"}},
+        {"_id": 0},
+    )
+    if not order:
+        raise HTTPException(404, "We couldn't find an order matching that number and email")
+
+    current_step = STATUS_TO_STEP.get(order.get("status", "pending"), 1)
+    history_models = [OrderStatusEvent(**ev) for ev in (order.get("status_history") or [])]
+    latest_note = history_models[-1].note if history_models else ""
+
+    return TrackingResponse(
+        order_number=order["order_number"],
+        email=order["email"],
+        placed_at=order["created_at"],
+        status=order.get("status", "pending"),
+        current_step=current_step,
+        eta=order.get("eta"),
+        tracking_carrier=order.get("tracking_carrier"),
+        tracking_code=order.get("tracking_code"),
+        shipping_method=order.get("shipping_method", "standard"),
+        total=order.get("total", 0),
+        items=[OrderLineItem(**it) for it in order.get("items", [])],
+        timeline=_build_timeline(order),
+        history=history_models,
+        latest_note=latest_note,
+    )
 
 
 # ============================ REVIEWS ============================
@@ -468,4 +556,52 @@ async def admin_list_orders(request: Request, user: dict = Depends(get_current_u
     db = get_db(request)
     cursor = db.orders.find({}, {"_id": 0}).sort([("created_at", -1)]).limit(500)
     return [Order(**doc) async for doc in cursor]
+
+
+@router.patch("/admin/orders/{order_id}/status", response_model=Order)
+async def admin_update_order_status(order_id: str, payload: OrderStatusUpdate, request: Request, user: dict = Depends(get_current_user_payload)):
+    """Advance an order through its lifecycle. Appends to status_history,
+    auto-sets shipped_at / delivered_at, optionally stores tracking info."""
+    _require_admin(user)
+    if payload.status not in ALLOWED_ORDER_STATUSES:
+        raise HTTPException(400, f"Invalid status. Allowed: {', '.join(ALLOWED_ORDER_STATUSES)}")
+    db = get_db(request)
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(404, "Order not found")
+
+    now = _now_iso()
+    set_fields = {"status": payload.status, "updated_at": now}
+    if payload.tracking_carrier is not None:
+        set_fields["tracking_carrier"] = payload.tracking_carrier
+    if payload.tracking_code is not None:
+        set_fields["tracking_code"] = payload.tracking_code
+    if payload.eta is not None:
+        set_fields["eta"] = payload.eta
+    if payload.status == "shipped" and not order.get("shipped_at"):
+        set_fields["shipped_at"] = now
+    if payload.status == "delivered" and not order.get("delivered_at"):
+        set_fields["delivered_at"] = now
+    if payload.status == "cancelled":
+        set_fields["payment_status"] = order.get("payment_status", "initiated")
+
+    note = (payload.note or "").strip() or _default_status_note(payload.status)
+    event = OrderStatusEvent(status=payload.status, note=note, at=now).model_dump()
+    await db.orders.update_one(
+        {"id": order_id},
+        {"$set": set_fields, "$push": {"status_history": event}},
+    )
+    fresh = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    return Order(**fresh)
+
+
+def _default_status_note(status: str) -> str:
+    return {
+        "pending": "Order placed — awaiting payment",
+        "paid": "Payment received — preparing your order",
+        "shipped": "Your order has shipped",
+        "out_for_delivery": "Out for delivery — arriving today",
+        "delivered": "Delivered. Thank you!",
+        "cancelled": "Order cancelled",
+    }.get(status, status)
 
