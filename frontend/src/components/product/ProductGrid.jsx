@@ -14,7 +14,15 @@ const Skeleton = () => (
   </div>
 );
 
-export const ProductGrid = ({ products, loading, columns = 'lg:grid-cols-4', skeletonCount = 8 }) => {
+export const ProductGrid = ({
+  products,
+  loading,
+  columns = 'lg:grid-cols-4',
+  skeletonCount = 8,
+  highlight = '',
+  onQuickView,
+  emptyState = null,
+}) => {
   if (loading) {
     return (
       <div className={`grid grid-cols-2 md:grid-cols-3 ${columns} gap-6`} data-testid={SHOP.grid}>
@@ -23,6 +31,7 @@ export const ProductGrid = ({ products, loading, columns = 'lg:grid-cols-4', ske
     );
   }
   if (!products?.length) {
+    if (emptyState) return emptyState;
     return (
       <div data-testid={SHOP.empty} className="text-center py-20 border border-dashed border-ink-200 rounded-xl">
         <p className="text-ink-700 font-semibold">No products match your filters.</p>
@@ -32,7 +41,9 @@ export const ProductGrid = ({ products, loading, columns = 'lg:grid-cols-4', ske
   }
   return (
     <div className={`grid grid-cols-2 md:grid-cols-3 ${columns} gap-6`} data-testid={SHOP.grid}>
-      {products.map((p) => <ProductCard key={p.id} product={p} />)}
+      {products.map((p) => (
+        <ProductCard key={p.id} product={p} highlight={highlight} onQuickView={onQuickView} />
+      ))}
     </div>
   );
 };

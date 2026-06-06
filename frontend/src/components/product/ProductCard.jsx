@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Truck, Package2, Heart, ShoppingCart } from 'lucide-react';
+import { Star, Truck, Package2, Heart, ShoppingCart, Eye } from 'lucide-react';
 import { PRODUCT_CARD, CART, WISHLIST } from '@/constants/testIds';
 import { formatPrice } from '@/lib/api';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
+import { Highlight } from './Highlight';
 
-export const ProductCard = ({ product }) => {
+export const ProductCard = ({ product, highlight = '', onQuickView }) => {
   const { addItem } = useCart();
   const { toggle, isWished } = useWishlist();
   if (!product) return null;
@@ -29,6 +30,11 @@ export const ProductCard = ({ product }) => {
     e.stopPropagation();
     toggle(product);
   };
+  const handleQuickView = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onQuickView) onQuickView(product);
+  };
 
   return (
     <Link
@@ -36,7 +42,7 @@ export const ProductCard = ({ product }) => {
       data-testid={PRODUCT_CARD.link}
       className="group relative bg-white border border-ink-100 rounded-xl overflow-hidden hover:border-brand/30 hover:shadow-md transition-all duration-300 -translate-y-0 hover:-translate-y-1 block"
     >
-      <div className="product-image-wrap aspect-square bg-ink-50" data-testid={PRODUCT_CARD.root}>
+      <div className="product-image-wrap aspect-square bg-ink-50 relative" data-testid={PRODUCT_CARD.root}>
         <img src={img1} alt={product.title} className="primary w-full h-full object-cover" loading="lazy" />
         <img src={img2} alt="" className="secondary w-full h-full object-cover" aria-hidden="true" loading="lazy" />
         {onSale && (
@@ -47,6 +53,17 @@ export const ProductCard = ({ product }) => {
         <span data-testid={PRODUCT_CARD.fulfillmentBadge} className="inline-flex items-center gap-1 bg-ink-900 text-white text-[10px] font-semibold px-2 py-1 rounded-sm absolute top-3 right-3 z-10">
           {fulfillIcon}{fulfillLabel}
         </span>
+        {onQuickView && (
+          <button
+            type="button"
+            onClick={handleQuickView}
+            data-testid={PRODUCT_CARD.quickView}
+            aria-label="Quick view"
+            className="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 inline-flex items-center gap-1.5 h-9 px-4 text-xs font-semibold bg-white text-ink-900 rounded-full shadow-sm hover:bg-brand hover:text-white opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all"
+          >
+            <Eye className="w-3.5 h-3.5" strokeWidth={1.75} /> Quick view
+          </button>
+        )}
         <button
           type="button"
           onClick={handleWish}
@@ -58,8 +75,14 @@ export const ProductCard = ({ product }) => {
         </button>
       </div>
       <div className="p-4">
-        {product.brand && <p className="text-[11px] uppercase tracking-widest text-ink-500 font-semibold mb-1">{product.brand}</p>}
-        <h3 data-testid={PRODUCT_CARD.title} className="text-sm font-semibold text-ink-900 line-clamp-2 min-h-[2.5rem]">{product.title}</h3>
+        {product.brand && (
+          <p className="text-[11px] uppercase tracking-widest text-ink-500 font-semibold mb-1">
+            <Highlight text={product.brand} query={highlight} />
+          </p>
+        )}
+        <h3 data-testid={PRODUCT_CARD.title} className="text-sm font-semibold text-ink-900 line-clamp-2 min-h-[2.5rem]">
+          <Highlight text={product.title} query={highlight} />
+        </h3>
         <div className="flex items-center gap-1 mt-2">
           <Star className="w-3.5 h-3.5 fill-brand text-brand" strokeWidth={0} />
           <span className="text-xs text-ink-700 font-medium">{(product.rating || 0).toFixed(1)}</span>

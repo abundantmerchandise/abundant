@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
-import { SlidersHorizontal, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { SlidersHorizontal, ChevronLeft, ChevronRight, X, Search as SearchIcon } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Filters, AppliedPills, useBrands, useFacets } from '@/components/product/Filters';
 import { ProductGrid } from '@/components/product/ProductGrid';
+import { QuickViewModal } from '@/components/product/QuickViewModal';
 import { SHOP } from '@/constants/testIds';
 
 const SORT_OPTIONS = [
@@ -26,6 +27,8 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchInput, setSearchInput] = useState(params.get('q') || '');
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
 
   const selected = useMemo(() => ({
     category: fixedCategory ? [fixedCategory] : parseList(params.get('category')),
@@ -46,47 +49,51 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
   const brands = useBrands(fixedCategory || selected.category[0]);
   const facets = useFacets(fixedCategory || selected.category[0]);
 
-  useEffect(() => {
+  // Sync search input with URL query param without triggering set-state-in-effect rule
+  const [lastSyncedQ, setLastSyncedQ] = useState(q);
+  if (q !== lastSyncedQ) {
+    setLastSyncedQ(q);
     setSearchInput(q);
-  }, [q]);
+  }
 
   useEffect(() => {
-    let cancelled = false;
-    api.get('/categories').then((r) => { if (!cancelled) setCategories(r.data || []); }).catch(() => {});
-    return () => { cancelled = true; };
+    api.get('/categories').then((r) => setCategories(r.data || [])).catch(() => {});
   }, []);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    const qs = {
-      page,
-      page_size: 24,
-      sort,
-    };
-    if (q) qs.q = q;
-    const cat = fixedCategory || selected.category[0];
-    if (cat) qs.category = cat;
-    if (selected.brand[0]) qs.brand = selected.brand[0];
-    if (selected.fulfillment[0]) qs.fulfillment_type = selected.fulfillment[0]; // backend uses brand/category; fulfillment filter applied client-side as fallback
-    if (selected.color[0]) qs.color = selected.color[0];
-    if (selected.size[0]) qs.size = selected.size[0];
-    if (selected.min_rating) qs.min_rating = selected.min_rating;
-    if (selected.min_price) qs.min_price = selected.min_price;
-    if (selected.max_price) qs.max_price = selected.max_price;
-    if (selected.on_sale) qs.on_sale = true;
-
-    api.get('/products', { params: qs })
-      .then((r) => {
+    const fetchProducts = async () => {
+      setLoading(true);
+      const qs = {
+        page,
+        page_size: 24,
+        sort,
+      };
+      if (q) qs.q = q;
+      const cat = fixedCategory || selected.category[0];
+      if (cat) qs.category = cat;
+      if (selected.brand[0]) qs.brand = selected.brand[0];
+      if (selected.fulfillment[0]) qs.fulfillment_type = selected.fulfillment[0];
+      if (selected.color[0]) qs.color = selected.color[0];
+      if (selected.size[0]) qs.size = selected.size[0];
+      if (selected.min_rating) qs.min_rating = selected.min_rating;
+      if (selected.min_price) qs.min_price = selected.min_price;
+      if (selected.max_price) qs.max_price = selected.max_price;
+      if (selected.on_sale) qs.on_sale = true;
+      try {
+        const r = await api.get('/products', { params: qs });
         if (cancelled) return;
         let items = r.data?.items || [];
-        // Client-side filter for multi-brand and fulfillment if user selected more than one
         if (selected.brand.length > 1) items = items.filter((p) => selected.brand.includes(p.brand));
         if (selected.fulfillment.length > 0) items = items.filter((p) => selected.fulfillment.includes(p.fulfillment_type));
         setData({ items, total: r.data?.total || 0, page: r.data?.page || 1, pages: r.data?.pages || 1 });
-      })
-      .catch(() => { if (!cancelled) setData({ items: [], total: 0, page: 1, pages: 1 }); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      } catch {
+        if (!cancelled) setData({ items: [], total: 0, page: 1, pages: 1 });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    fetchProducts();
     return () => { cancelled = true; };
   }, [page, sort, q, fixedCategory, selected.category, selected.brand, selected.fulfillment, selected.color, selected.size, selected.min_rating, selected.min_price, selected.max_price, selected.on_sale]);
 
@@ -131,6 +138,55 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
     setParams(next);
   };
 
+  const clearSearch = () => {
+    setSearchInput('');
+    const next = new URLSearchParams(location.search);
+    next.delete('q');
+    next.delete('page');
+    setParams(next);
+  };
+
+  const openQuickView = (product) => {
+    setQuickViewProduct(product);
+    setQuickViewOpen(true);
+  };
+
+  const hasActiveFilters = !!(
+    selected.brand.length || selected.fulfillment.length || selected.color.length ||
+    selected.size.length || selected.min_rating || selected.min_price || selected.max_price ||
+    selected.on_sale || (!fixedCategory && selected.category.length)
+  );
+
+  const searchEmptyState = q && !loading && !data.items.length ? (
+    <div data-testid={SHOP.empty} className="text-center py-16 px-4 border border-dashed border-ink-200 rounded-xl bg-white">
+      <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-brand/10 inline-flex items-center justify-center">
+        <SearchIcon className="w-6 h-6 text-brand" strokeWidth={1.75} />
+      </div>
+      <h3 className="font-heading text-xl font-bold text-ink-900">No results for &ldquo;{q}&rdquo;</h3>
+      <p className="text-sm text-ink-500 mt-2 max-w-md mx-auto">
+        We couldn&apos;t find any products matching your search{hasActiveFilters ? ' and applied filters' : ''}. Try a different keyword or browse all products.
+      </p>
+      <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
+        <button
+          type="button"
+          data-testid={SHOP.emptyClearSearch}
+          onClick={clearSearch}
+          className="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-ink-900 bg-white border border-ink-300 rounded-md hover:border-brand hover:text-brand"
+        >
+          <X className="w-4 h-4" strokeWidth={1.75} /> Clear search
+        </button>
+        <button
+          type="button"
+          data-testid={SHOP.emptyBrowseAll}
+          onClick={() => navigate('/shop')}
+          className="inline-flex items-center justify-center h-10 px-5 text-sm font-semibold text-white bg-brand hover:bg-brand-600 rounded-md"
+        >
+          Browse all products
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div data-testid={SHOP.page} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
       <div className="mb-8">
@@ -146,8 +202,19 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search products…"
-              className="w-full h-11 px-4 pr-24 text-sm bg-white border border-ink-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+              className="w-full h-11 pl-4 pr-32 text-sm bg-white border border-ink-300 rounded-md focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
             />
+            {searchInput && (
+              <button
+                type="button"
+                data-testid={SHOP.searchClear}
+                onClick={clearSearch}
+                aria-label="Clear search"
+                className="absolute right-[6.25rem] top-1/2 -translate-y-1/2 w-7 h-7 inline-flex items-center justify-center text-ink-400 hover:text-ink-900"
+              >
+                <X className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            )}
             <button data-testid={SHOP.searchSubmit} type="submit" className="absolute right-1 top-1 h-9 px-4 text-xs font-semibold text-white bg-brand hover:bg-brand-600 rounded">
               Search
             </button>
@@ -185,14 +252,39 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
             <p data-testid={SHOP.results} className="text-sm text-ink-500">
-              <span className="font-semibold text-ink-900">{data.total}</span> products{q ? ` for "${q}"` : ''}
+              {q ? (
+                <>
+                  <span className="font-semibold text-ink-900">{data.total}</span>
+                  {data.total === 1 ? ' result ' : ' results '}for{' '}
+                  <span className="font-semibold text-ink-900">&ldquo;{q}&rdquo;</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-ink-900">{data.total}</span> products
+                </>
+              )}
             </p>
+            {q && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-600"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={1.75} /> Clear search
+              </button>
+            )}
           </div>
           <AppliedPills selected={selected} categories={categories} onChange={updateParams} />
 
-          <ProductGrid products={data.items} loading={loading} />
+          <ProductGrid
+            products={data.items}
+            loading={loading}
+            highlight={q}
+            onQuickView={openQuickView}
+            emptyState={searchEmptyState}
+          />
 
           {data.pages > 1 && (
             <div className="mt-10 flex items-center justify-center gap-2">
@@ -241,6 +333,12 @@ const Shop = ({ fixedCategory = null, headerTitle = 'All Products', headerSub = 
           </div>
         </div>
       )}
+
+      <QuickViewModal
+        productId={quickViewProduct?.id}
+        open={quickViewOpen}
+        onOpenChange={setQuickViewOpen}
+      />
     </div>
   );
 };

@@ -39,9 +39,12 @@ export const SHOP = {
   page: 'shop-page',
   grid: 'shop-grid',
   empty: 'shop-empty',
+  emptyClearSearch: 'shop-empty-clear-search',
+  emptyBrowseAll: 'shop-empty-browse-all',
   results: 'shop-results-count',
   searchInput: 'shop-search-input',
   searchSubmit: 'shop-search-submit',
+  searchClear: 'shop-search-clear',
   sortSelect: 'shop-sort-select',
   filterToggle: 'shop-filter-toggle',
   appliedPills: 'shop-applied-pills',
@@ -67,6 +70,24 @@ export const PRODUCT_CARD = {
   price: 'product-card-price',
   saleBadge: 'product-card-sale-badge',
   fulfillmentBadge: 'product-card-fulfillment-badge',
+  quickView: 'product-card-quick-view',
+};
+
+export const QUICK_VIEW = {
+  modal: 'quick-view-modal',
+  loading: 'quick-view-loading',
+  title: 'quick-view-title',
+  price: 'quick-view-price',
+  description: 'quick-view-description',
+  image: 'quick-view-image',
+  thumb: 'quick-view-thumb',
+  variantOption: 'quick-view-variant-option',
+  qtyMinus: 'quick-view-qty-minus',
+  qtyPlus: 'quick-view-qty-plus',
+  qtyInput: 'quick-view-qty-input',
+  addToCart: 'quick-view-add-to-cart',
+  fullDetails: 'quick-view-full-details',
+  closeButton: 'quick-view-close',
 };
 
 export const PDP = {
