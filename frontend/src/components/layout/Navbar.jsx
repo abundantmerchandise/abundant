@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Search, ShoppingCart, User, Menu, X, ChevronDown, LogOut, LayoutDashboard, Package, Heart } from 'lucide-react';
 import { Logo } from './Logo';
 import { AnnouncementBar } from './AnnouncementBar';
 import { MegaMenuBar } from './MegaMenuBar';
+import { SearchAutocomplete } from './SearchAutocomplete';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
@@ -51,26 +52,50 @@ const AccountMenu = ({ onClose }) => {
 export const Navbar = () => {
   const categories = useCategories();
   const navigate = useNavigate();
+  const location = useLocation();
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [deptOpen, setDeptOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const accountRef = useRef(null);
+  const searchRef = useRef(null);
+  const mobileSearchRef = useRef(null);
   const { itemCount, openDrawer } = useCart();
   const { count: wishlistCount } = useWishlist();
 
   useEffect(() => {
     const handler = (e) => {
       if (accountRef.current && !accountRef.current.contains(e.target)) setAccountOpen(false);
+      const inDesktop = searchRef.current && searchRef.current.contains(e.target);
+      const inMobile = mobileSearchRef.current && mobileSearchRef.current.contains(e.target);
+      if (!inDesktop && !inMobile) setSearchOpen(false);
     };
+    const onKey = (e) => { if (e.key === 'Escape') setSearchOpen(false); };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
+
+  // Close menus on route change (render-time check to avoid set-state-in-effect lint)
+  const [lastRouteKey, setLastRouteKey] = useState(`${location.pathname}${location.search}`);
+  const currentRouteKey = `${location.pathname}${location.search}`;
+  if (currentRouteKey !== lastRouteKey) {
+    setLastRouteKey(currentRouteKey);
+    setSearchOpen(false);
+    setAccountOpen(false);
+    setDeptOpen(false);
+    setMobileOpen(false);
+  }
 
   const submitSearch = (e) => {
     e.preventDefault();
     const q = search.trim();
     navigate(q ? `/shop?q=${encodeURIComponent(q)}` : '/shop');
+    setSearchOpen(false);
     setMobileOpen(false);
   };
 
@@ -90,18 +115,26 @@ export const Navbar = () => {
           >
             <Menu className="w-4 h-4" strokeWidth={1.75} />All Departments<ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
-          <form onSubmit={submitSearch} className="flex-1 max-w-xl hidden md:block">
+          <form onSubmit={submitSearch} className="flex-1 max-w-xl hidden md:block" ref={searchRef}>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400" strokeWidth={1.75} />
               <input
                 data-testid={NAV.searchInput}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
+                onFocus={() => setSearchOpen(true)}
                 type="text"
                 placeholder="Search products, brands and more…"
                 className="w-full h-10 pl-9 pr-20 text-sm bg-ink-50 border border-ink-200 rounded-md focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                autoComplete="off"
               />
               <button data-testid={NAV.searchSubmit} type="submit" className="absolute right-1 top-1 h-8 px-3 text-xs font-semibold text-white bg-brand hover:bg-brand-600 rounded">Search</button>
+              <SearchAutocomplete
+                query={search}
+                open={searchOpen}
+                onSelect={() => { setSearchOpen(false); setSearch(''); }}
+                onClose={() => setSearchOpen(false)}
+              />
             </div>
           </form>
           <div className="flex items-center gap-1 ml-auto">
@@ -162,16 +195,24 @@ export const Navbar = () => {
       {mobileOpen && (
         <div className="lg:hidden border-t border-ink-200 bg-white">
           <div className="px-4 py-3">
-            <form onSubmit={submitSearch} className="md:hidden">
+            <form onSubmit={submitSearch} className="md:hidden" ref={mobileSearchRef}>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400" strokeWidth={1.75} />
                 <input
                   data-testid={NAV.searchInput + '-mobile'}
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
+                  onFocus={() => setSearchOpen(true)}
                   type="text"
                   placeholder="Search…"
                   className="w-full h-10 pl-9 pr-3 text-sm bg-ink-50 border border-ink-200 rounded-md"
+                  autoComplete="off"
+                />
+                <SearchAutocomplete
+                  query={search}
+                  open={searchOpen}
+                  onSelect={() => { setSearchOpen(false); setSearch(''); setMobileOpen(false); }}
+                  onClose={() => setSearchOpen(false)}
                 />
               </div>
             </form>
