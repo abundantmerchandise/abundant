@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { X, Minus, Plus, Trash2, Truck, Package2, ShoppingBag, Tag } from 'lucide-react';
+import { X, Minus, Plus, Trash2, Truck, Package2, ShoppingBag, Tag, History } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
+import { useRecentlyViewed } from '@/hooks/useRecentlyViewed';
 import { api, formatPrice } from '@/lib/api';
 import { CART } from '@/constants/testIds';
 import { toast } from 'sonner';
@@ -44,6 +45,54 @@ const LineItem = ({ item }) => {
           </div>
           <p className="text-sm font-bold text-ink-900">{formatPrice(item.unitPrice * item.qty)}</p>
         </div>
+      </div>
+    </div>
+  );
+};
+
+const RecentlyViewedMini = ({ excludeIds = [] }) => {
+  const { ids } = useRecentlyViewed();
+  const { addItem } = useCart();
+  const eligible = ids.filter((id) => !excludeIds.includes(id)).slice(0, 6);
+  const idsKey = eligible.join(',');
+  const [products, setProducts] = useState([]);
+  const [lastIdsKey, setLastIdsKey] = useState('');
+  if (idsKey !== lastIdsKey) {
+    setLastIdsKey(idsKey);
+    if (!idsKey && products.length) setProducts([]);
+  }
+  useEffect(() => {
+    if (!idsKey) return;
+    api.get('/products/by-ids', { params: { ids: idsKey } })
+      .then((r) => setProducts((r.data || []).slice(0, 3)))
+      .catch(() => setProducts([]));
+  }, [idsKey]);
+  if (!products.length) return null;
+  return (
+    <div data-testid="cart-recently-viewed" className="border-t border-ink-200 pt-4 mt-2">
+      <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-ink-700 mb-3">
+        <History className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} /> Recently viewed
+      </p>
+      <div className="grid grid-cols-3 gap-2">
+        {products.map((p) => {
+          const finalPrice = p.sale_price && p.sale_price < p.price ? p.sale_price : p.price;
+          return (
+            <div key={p.id} className="group text-left">
+              <Link to={`/product/${p.id}`} className="block aspect-square bg-ink-50 rounded-md overflow-hidden border border-ink-200">
+                <img src={p.images?.[0]} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+              </Link>
+              <p className="mt-1 text-[11px] text-ink-700 line-clamp-1">{p.title}</p>
+              <p className="text-xs font-bold text-ink-900">{formatPrice(finalPrice)}</p>
+              <button
+                data-testid="cart-recently-viewed-add"
+                onClick={() => { addItem(p, 1); toast.success('Added to cart'); }}
+                className="mt-1 w-full text-[10px] font-semibold text-brand border border-brand/30 hover:bg-brand hover:text-white rounded py-1 transition-colors"
+              >
+                Add
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -164,7 +213,7 @@ export const CartDrawer = () => {
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5">
           {items.length === 0 ? (
-            <div data-testid={CART.empty} className="flex flex-col items-center justify-center py-16 text-center">
+            <div data-testid={CART.empty} className="flex flex-col items-center justify-center py-12 text-center">
               <div className="w-16 h-16 rounded-full bg-ink-100 flex items-center justify-center mb-4">
                 <ShoppingBag className="w-7 h-7 text-ink-400" strokeWidth={1.5} />
               </div>
@@ -173,12 +222,16 @@ export const CartDrawer = () => {
               <button onClick={() => { closeDrawer(); navigate('/shop'); }} className="mt-5 inline-flex bg-brand hover:bg-brand-600 text-white font-semibold rounded-md px-5 py-2.5 text-sm">
                 Start shopping
               </button>
+              <div className="w-full mt-8">
+                <RecentlyViewedMini excludeIds={[]} />
+              </div>
             </div>
           ) : (
             <>
               <div className="divide-y divide-ink-100">
                 {items.map((i) => <LineItem key={i.key} item={i} />)}
               </div>
+              <RecentlyViewedMini excludeIds={items.map((i) => i.productId)} />
               <Upsell />
             </>
           )}

@@ -68,6 +68,9 @@ FlashSale (countdown + scroll), TopBrands carousel, Testimonials, Newsletter ban
   - New backend `GET /api/products/by-ids?ids=a,b,c` returns products preserving input order
   - Mounted on Home ("Pick up where you left off"), Cart ("You might still like"), and PDP (compact variant; excludes current product)
   - Horizontally scrollable, snap-x; includes Clear button + Quick View support per card
+- **Cart Drawer Recently Viewed mini-rail** (inside `CartDrawer.jsx`):
+  - 3-column compact grid w/ thumb + title + price + Add button
+  - Shown both in empty state and below line items (excludes products already in cart)
 
 ## Credentials (`/app/memory/test_credentials.md`)
 - Admin: `admin@abundant.com` / `Admin@12345`
