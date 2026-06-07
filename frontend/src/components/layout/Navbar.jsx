@@ -61,6 +61,8 @@ export const Navbar = () => {
   const accountRef = useRef(null);
   const searchRef = useRef(null);
   const mobileSearchRef = useRef(null);
+  const autoRef = useRef(null);
+  const mobileAutoRef = useRef(null);
   const { itemCount, openDrawer } = useCart();
   const { count: wishlistCount } = useWishlist();
 
@@ -123,6 +125,7 @@ export const Navbar = () => {
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
                 onFocus={() => setSearchOpen(true)}
+                onKeyDown={(e) => { autoRef.current?.handleKeyDown(e); }}
                 type="text"
                 placeholder="Search products, brands and more…"
                 className="w-full h-10 pl-9 pr-20 text-sm bg-ink-50 border border-ink-200 rounded-md focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
@@ -130,6 +133,7 @@ export const Navbar = () => {
               />
               <button data-testid={NAV.searchSubmit} type="submit" className="absolute right-1 top-1 h-8 px-3 text-xs font-semibold text-white bg-brand hover:bg-brand-600 rounded">Search</button>
               <SearchAutocomplete
+                ref={autoRef}
                 query={search}
                 open={searchOpen}
                 onSelect={() => { setSearchOpen(false); setSearch(''); }}
@@ -203,12 +207,14 @@ export const Navbar = () => {
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setSearchOpen(true); }}
                   onFocus={() => setSearchOpen(true)}
+                  onKeyDown={(e) => { mobileAutoRef.current?.handleKeyDown(e); }}
                   type="text"
                   placeholder="Search…"
                   className="w-full h-10 pl-9 pr-3 text-sm bg-ink-50 border border-ink-200 rounded-md"
                   autoComplete="off"
                 />
                 <SearchAutocomplete
+                  ref={mobileAutoRef}
                   query={search}
                   open={searchOpen}
                   onSelect={() => { setSearchOpen(false); setSearch(''); setMobileOpen(false); }}

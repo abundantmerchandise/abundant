@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search as SearchIcon, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 import { api, formatPrice } from '@/lib/api';
@@ -22,13 +22,14 @@ const loadTrending = () => {
  * - When query empty/short: shows trending search chips (cached, fetched once).
  * Clicking a result navigates to PDP; "See all" goes to /shop?q=<query>.
  */
-export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm, anchorClassName = '' }) => {
+export const SearchAutocomplete = forwardRef(({ query, open, onSelect, onClose, onPickTerm, anchorClassName = '' }, ref) => {
   const navigate = useNavigate();
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [trending, setTrending] = useState(trendingCache || []);
   const debounceRef = useRef(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -71,9 +72,52 @@ export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm,
     if (activeIdx !== -1) setActiveIdx(-1);
   }
 
-  if (!open) return null;
   const trimmedQ = (query || '').trim();
   const showTrending = trimmedQ.length < 2;
+  // Build the navigable list (trending chips OR product results)
+  const navList = showTrending
+    ? trending.map((t) => ({ kind: 'term', value: t }))
+    : results.map((p) => ({ kind: 'product', value: p }));
+
+  // Expose keyboard handler to parent input
+  useImperativeHandle(ref, () => ({
+    handleKeyDown: (e) => {
+      if (!open) return false;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (navList.length) setActiveIdx((i) => (i + 1) % navList.length);
+        return true;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (navList.length) setActiveIdx((i) => (i <= 0 ? navList.length - 1 : i - 1));
+        return true;
+      }
+      if (e.key === 'Enter' && activeIdx >= 0 && activeIdx < navList.length) {
+        const item = navList[activeIdx];
+        e.preventDefault();
+        if (item.kind === 'term') {
+          if (onPickTerm) onPickTerm(item.value);
+          else navigate(`/shop?q=${encodeURIComponent(item.value)}`);
+        } else {
+          onSelect?.(item.value);
+          navigate(`/product/${item.value.id}`);
+        }
+        onClose?.();
+        return true;
+      }
+      return false;
+    },
+  }), [open, navList, activeIdx, navigate, onClose, onPickTerm, onSelect]);
+
+  // Scroll active item into view
+  useEffect(() => {
+    if (activeIdx < 0 || !listRef.current) return;
+    const el = listRef.current.querySelector(`[data-idx="${activeIdx}"]`);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIdx]);
+
+  if (!open) return null;
 
   const pickTerm = (term) => {
     if (onPickTerm) onPickTerm(term);
@@ -83,6 +127,7 @@ export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm,
 
   return (
     <div
+      ref={listRef}
       data-testid={NAV.searchDropdown}
       className={`absolute left-0 right-0 top-full mt-1 bg-white border border-ink-200 rounded-md shadow-xl z-50 overflow-hidden ${anchorClassName}`}
       onMouseDown={(e) => e.preventDefault()}
@@ -94,17 +139,22 @@ export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm,
               <TrendingUp className="w-3.5 h-3.5 text-brand" strokeWidth={1.75} /> Trending searches
             </p>
             <div className="flex flex-wrap gap-2">
-              {trending.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  data-testid={NAV.searchTrendingChip}
-                  onClick={() => pickTerm(term)}
-                  className="inline-flex items-center h-8 px-3 text-xs font-semibold text-ink-700 bg-ink-50 hover:bg-brand hover:text-white border border-ink-200 hover:border-brand rounded-full transition-colors capitalize"
-                >
-                  {term}
-                </button>
-              ))}
+              {trending.map((term, i) => {
+                const isActive = i === activeIdx;
+                return (
+                  <button
+                    key={term}
+                    type="button"
+                    data-testid={NAV.searchTrendingChip}
+                    data-idx={i}
+                    onClick={() => pickTerm(term)}
+                    onMouseEnter={() => setActiveIdx(i)}
+                    className={`inline-flex items-center h-8 px-3 text-xs font-semibold rounded-full border transition-colors capitalize ${isActive ? 'bg-brand text-white border-brand' : 'text-ink-700 bg-ink-50 border-ink-200 hover:bg-brand hover:text-white hover:border-brand'}`}
+                  >
+                    {term}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )
@@ -130,6 +180,7 @@ export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm,
                 <Link
                   to={`/product/${p.id}`}
                   data-testid={NAV.searchResultItem}
+                  data-idx={i}
                   onClick={() => { onSelect?.(p); onClose?.(); }}
                   onMouseEnter={() => setActiveIdx(i)}
                   className={`flex items-center gap-3 px-3 py-2.5 hover:bg-brand-50 transition-colors ${i === activeIdx ? 'bg-brand-50' : ''}`}
@@ -162,4 +213,6 @@ export const SearchAutocomplete = ({ query, open, onSelect, onClose, onPickTerm,
       )}
     </div>
   );
-};
+});
+
+SearchAutocomplete.displayName = 'SearchAutocomplete';
