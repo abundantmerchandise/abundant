@@ -174,6 +174,35 @@ async def list_categories():
     return out
 
 
+# ----------------------------- Search Trending -----------------------------
+@api.get("/search/trending")
+async def trending_searches(limit: int = Query(8, ge=1, le=20)):
+    """Return curated trending search terms derived from top brands + popular tags."""
+    brand_pipeline = [
+        {"$match": {"brand": {"$ne": ""}}},
+        {"$group": {"_id": "$brand", "score": {"$sum": {"$add": ["$review_count", {"$multiply": ["$rating", 5]}]}}}},
+        {"$sort": {"score": -1}},
+        {"$limit": 5},
+    ]
+    tag_pipeline = [
+        {"$unwind": "$tags"},
+        {"$group": {"_id": "$tags", "score": {"$sum": {"$add": ["$review_count", 1]}}}},
+        {"$sort": {"score": -1}},
+        {"$limit": 8},
+    ]
+    brands = [doc["_id"] async for doc in db.products.aggregate(brand_pipeline) if doc.get("_id")]
+    tags = [doc["_id"] async for doc in db.products.aggregate(tag_pipeline) if doc.get("_id")]
+    seen, terms = set(), []
+    for t in tags + brands:
+        key = t.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            terms.append(t.strip())
+        if len(terms) >= limit:
+            break
+    return {"terms": terms}
+
+
 # ----------------------------- Products -----------------------------
 @api.get("/products", response_model=ProductListResponse)
 async def list_products(

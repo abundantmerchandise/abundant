@@ -11,6 +11,7 @@ export const NAV = {
   searchLoading: 'nav-search-loading',
   searchResultItem: 'nav-search-result-item',
   searchSeeAll: 'nav-search-see-all',
+  searchTrendingChip: 'nav-search-trending-chip',
   departmentsToggle: 'nav-departments-toggle',
   departmentLink: 'nav-department-link',
   accountButton: 'nav-account-button',
