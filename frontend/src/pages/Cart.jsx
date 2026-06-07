@@ -5,6 +5,7 @@ import { useCart } from '@/context/CartContext';
 import { formatPrice } from '@/lib/api';
 import { CART } from '@/constants/testIds';
 import { toast } from 'sonner';
+import { RecentlyViewedRail } from '@/components/product/RecentlyViewedRail';
 
 const FREE_SHIP_THRESHOLD = 49;
 
@@ -137,6 +138,11 @@ const Cart = () => {
           </button>
           <p className="mt-3 text-[11px] text-ink-500 text-center">Secure SSL · 30-day returns · Free shipping over $49</p>
         </aside>
+      </div>
+
+      {/* Recently viewed */}
+      <div className="mt-12">
+        <RecentlyViewedRail title="You might still like" variant="compact" />
       </div>
     </div>
   );

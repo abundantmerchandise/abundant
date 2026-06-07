@@ -45,17 +45,29 @@ FlashSale (countdown + scroll), TopBrands carousel, Testimonials, Newsletter ban
 - Tests: `/app/backend/tests/test_profile_password.py` (14 pytest cases) added by testing agent.
 
 ## Iteration 7 — Search Enhancements (P5) + Quick View Modal (P6) (2026-02-06)
-- **P5 Search Enhancements** (`/app/frontend/src/pages/Shop.jsx`):
-  - Results count: `"X results for 'query'"` (data-testid=`shop-results-count`)
-  - Search-term highlighting in product titles + brand using `<mark>` (`Highlight.jsx`)
-  - X clear button inside input (`shop-search-clear`) + "Clear search" link beside count
-  - No-results empty state (`shop-empty`) with "Clear search" + "Browse all products" CTAs
-- **P6 Quick View Modal** (`QuickViewModal.jsx`):
-  - Hover-revealed "Quick view" button on product cards (`product-card-quick-view`)
-  - shadcn Dialog (max-w-4xl, 2-col grid on desktop): image carousel w/ thumbs, title, brand, rating, price, description, variant selectors, qty stepper, Add to cart, "View full details" link
-  - Fetches `/api/products/{id}` on demand
-  - Add to cart closes modal + opens cart drawer
-- **Tests**: `/app/backend/tests/test_search_quickview.py` (9 pytest cases, 100% pass). Frontend 100% on all flows.
+- **P5 Search**: Results count, `<mark>` highlight of matched terms, inline X clear + "Clear search" link, dedicated no-results empty state w/ Clear/Browse-all CTAs.
+- **P6 Quick View Modal**: Hover-revealed "Quick view" button → shadcn Dialog (2-col grid w/ image thumbs, title/rating/price, description, variant selectors, qty stepper, Add to cart, "View full details" link). Fetches `/api/products/{id}` on demand. Add-to-cart closes modal + opens drawer.
+- Tests: `/app/backend/tests/test_search_quickview.py` (9 pytest, 100% pass). Frontend 100%.
+
+## Iteration 8 — UX polish + Discovery (2026-02-06)
+- **Quick View parity**: pre-selects first option of each variant group on open (matches PDP); guard with `toast.error` if any variant unset.
+- **Touch-device fallback**: Quick View button always visible on `<md` + `@media(hover:none)`.
+- **ScrollToTop** (`/app/frontend/src/components/ScrollToTop.jsx`): mounted inside `<BrowserRouter>`; resets `window.scrollY=0` on every route change.
+- **Navbar Search Autocomplete** (`SearchAutocomplete.jsx`):
+  - 250ms debounce → `/api/products?q=…&page_size=6`
+  - Mini-card results with thumb, brand, title, sale/regular price; "See all results" footer link → `/shop?q=…`
+  - Closes on outside click, Esc, route change
+- **Trending Searches**: new `GET /api/search/trending?limit=8` (MongoDB aggregation over brand + tags). Shown as chip row when input focused but query <2 chars.
+- **Keyboard navigation** for autocomplete (`forwardRef` + `useImperativeHandle`):
+  - ↑/↓ cycles trending chips OR product results (wraps)
+  - Enter picks; chip → `/shop?q=<term>`, product → PDP
+  - Active item highlighted (brand-orange chip / brand-50 row) + auto-scrolls into view
+- **Recently Viewed Rail** (`/app/frontend/src/components/product/RecentlyViewedRail.jsx`):
+  - `useRecentlyViewed` hook stores last 12 product IDs in localStorage (cross-tab synced via `storage` event)
+  - Tracked from PDP load + Quick View open
+  - New backend `GET /api/products/by-ids?ids=a,b,c` returns products preserving input order
+  - Mounted on Home ("Pick up where you left off"), Cart ("You might still like"), and PDP (compact variant; excludes current product)
+  - Horizontally scrollable, snap-x; includes Clear button + Quick View support per card
 
 ## Credentials (`/app/memory/test_credentials.md`)
 - Admin: `admin@abundant.com` / `Admin@12345`

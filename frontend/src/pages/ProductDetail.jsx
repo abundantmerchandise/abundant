@@ -7,6 +7,8 @@ import { ReviewSection } from '@/components/product/ReviewSection';
 import { PDP, WISHLIST, CART } from '@/constants/testIds';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
+import { useRecentlyViewed } from '@/hooks/useRecentlyViewed';
+import { RecentlyViewedRail } from '@/components/product/RecentlyViewedRail';
 import { toast } from 'sonner';
 
 const ProductDetail = () => {
@@ -21,6 +23,7 @@ const ProductDetail = () => {
   const [notFound, setNotFound] = useState(false);
   const { addItem } = useCart();
   const { toggle, isWished } = useWishlist();
+  const { track } = useRecentlyViewed();
 
   useEffect(() => {
     let cancelled = false;
@@ -33,6 +36,7 @@ const ProductDetail = () => {
       .then((r) => {
         if (cancelled) return;
         setProduct(r.data);
+        if (r.data?.id) track(r.data.id);
         const initial = {};
         (r.data?.variants || []).forEach((v) => { if (v.options?.length) initial[v.name] = v.options[0]; });
         setVariants(initial);
@@ -341,6 +345,11 @@ const ProductDetail = () => {
           <ProductGrid products={related} />
         </div>
       )}
+
+      {/* Recently viewed (exclude current) */}
+      <div className="mt-16 -mx-4 md:-mx-0">
+        <RecentlyViewedRail excludeId={product.id} variant="compact" />
+      </div>
     </div>
   );
 };

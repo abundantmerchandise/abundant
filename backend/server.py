@@ -307,6 +307,16 @@ async def product_facets(category: Optional[str] = None):
     }
 
 
+@api.get("/products/by-ids", response_model=List[Product])
+async def products_by_ids(ids: str = Query(..., description="Comma-separated product IDs")):
+    """Batch fetch products by IDs, preserving the input order. Used by 'Recently viewed' rail."""
+    id_list = [i for i in (ids or "").split(",") if i.strip()]
+    if not id_list:
+        return []
+    docs = {d["id"]: d async for d in db.products.find({"id": {"$in": id_list}}, {"_id": 0})}
+    return [Product(**docs[i]) for i in id_list if i in docs]
+
+
 @api.get("/products/{product_id}", response_model=Product)
 async def get_product(product_id: str):
     doc = await db.products.find_one({"id": product_id}, {"_id": 0})

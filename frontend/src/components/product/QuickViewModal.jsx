@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { api, formatPrice } from '@/lib/api';
 import { useCart } from '@/context/CartContext';
+import { useRecentlyViewed } from '@/hooks/useRecentlyViewed';
 import { QUICK_VIEW } from '@/constants/testIds';
 
 export const QuickViewModal = ({ productId, open, onOpenChange }) => {
@@ -14,6 +15,7 @@ export const QuickViewModal = ({ productId, open, onOpenChange }) => {
   const [qty, setQty] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState({});
   const { addItem, openDrawer } = useCart();
+  const { track } = useRecentlyViewed();
 
   // Reset state when modal opens via a render-time check (avoids set-state-in-effect)
   const [lastKey, setLastKey] = useState('');
@@ -37,6 +39,7 @@ export const QuickViewModal = ({ productId, open, onOpenChange }) => {
       .then((r) => {
         if (cancelled) return;
         setProduct(r.data);
+        if (r.data?.id) track(r.data.id);
         const initial = {};
         (r.data?.variants || []).forEach((v) => {
           if (v.options?.length) initial[v.name] = v.options[0];

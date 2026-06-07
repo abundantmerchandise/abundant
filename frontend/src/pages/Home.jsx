@@ -8,6 +8,7 @@ import { FlashSale } from '@/components/home/FlashSale';
 import { TopBrands } from '@/components/home/TopBrands';
 import { Testimonials } from '@/components/home/Testimonials';
 import { NewsletterBanner } from '@/components/home/NewsletterBanner';
+import { RecentlyViewedRail } from '@/components/product/RecentlyViewedRail';
 
 const TRUST = [
   { icon: Truck, title: 'Free shipping', sub: 'On orders over $49' },
@@ -184,6 +185,9 @@ const Home = () => {
 
       {/* TOP BRANDS */}
       <TopBrands />
+
+      {/* RECENTLY VIEWED */}
+      <RecentlyViewedRail title="Pick up where you left off" />
 
       {/* TESTIMONIALS */}
       <Testimonials />
